@@ -32,31 +32,40 @@ def home():
         "autor": "Nicolly"
     }
 
-# 3. Rota principal do Chatbot
+# 3. Rota principal do Chatbot (Versão Corrigida)
 @app.get("/pergunta")
 def responder(texto: str = ""):
     if not texto:
-        return {"resposta": "Por favor, digite o ano do jogo!"}
+        return {"resposta": "Por favor, digite o nome de um jogo!"}
 
     busca = texto.lower().strip()
     
-    # Busca por termo contido no título
+    # SE SEGURANÇA: Se o DataFrame estiver vazio ou a coluna não existir, evita o crash
+    if df.empty or 'title_search' not in df.columns:
+        return {"resposta": "⚠️ Sistema temporariamente indisponível: a base de dados da Nintendo não foi carregada corretamente no servidor."}
+    
+    # Busca por termo contido no título (na=False evita erros com campos vazios no CSV)
     resultado = df[df['title_search'].str.contains(busca, na=False)]
     
     if not resultado.empty:
         jogo = resultado.iloc[0]
-        # Extrai apenas o ano da data no formato "Nov 17, 2023"
+        
+        # Extrai apenas o ano com segurança
         try:
-            ano_dt = pd.to_datetime(jogo['date'], errors='coerce')
-            ano = int(ano_dt.year) if pd.notna(ano_dt) else "N/A"
+            # Garante que tratamos o valor caso a data seja uma string bagunçada ou nula
+            if pd.notna(jogo['date']) and str(jogo['date']).strip() != "":
+                ano_dt = pd.to_datetime(jogo['date'], errors='coerce')
+                ano = int(ano_dt.year) if pd.notna(ano_dt) else "N/A"
+            else:
+                ano = "N/A"
         except Exception:
             ano = "N/A"
             
         return {
-            "resposta": f"🎬 {jogo['title']} ({ano}): {jogo['genres']}"
+            "resposta": f"🎬 {jogo['title']} ({ano}) | Plataforma: {jogo.get('platform', 'N/A')} | Gêneros: {jogo['genres']}"
         }
     
-    return {"resposta": "Infelizmente não encontrei nenhum jogo deste ano na base da Nintendo. Tente outro!"}
+    return {"resposta": f"Infelizmente não encontrei nenhum jogo com o nome '{texto}' na base da Nintendo. Tente outro!"}
 
 # Bloco para rodar direto no Mac/VS Code
 if __name__ == "__main__":
